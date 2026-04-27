@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VectorDB — Your Own AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #00ff9d;
+    --accent2: #7b61ff;
+    --accent3: #ff6b6b;
+    --text: #e8e8f0;
+    --muted: #666680;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'Space Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,157,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,157,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  #root { position: relative; z-index: 1; }
+  .header {
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(10,10,15,0.9);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo { font-family: var(--font-head); font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .status-pill {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; color: var(--muted);
+    background: var(--surface2); border: 1px solid var(--border);
+    padding: 6px 14px; border-radius: 100px;
+  }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); transition: background 0.3s; }
+  .status-dot.online { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .layout { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 61px); }
+  .sidebar { border-right: 1px solid var(--border); padding: 24px 0; background: var(--surface); }
+  .nav-label { font-size: 9px; letter-spacing: 3px; color: var(--muted); padding: 0 20px 12px; text-transform: uppercase; }
+  .nav-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 20px; cursor: pointer; border: none;
+    background: none; color: var(--muted); font-family: var(--font-mono);
+    font-size: 12px; width: 100%; text-align: left;
+    transition: all 0.15s; border-left: 2px solid transparent;
+  }
+  .nav-item:hover { color: var(--text); background: var(--surface2); }
+  .nav-item.active { color: var(--accent); background: rgba(0,255,157,0.05); border-left-color: var(--accent); }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  .nav-divider { height: 1px; background: var(--border); margin: 16px 20px; }
+  .stats-box { margin: 16px; padding: 14px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; font-size: 11px; }
+  .stat-row { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--muted); }
+  .stat-row:last-child { margin-bottom: 0; }
+  .stat-val { color: var(--accent); font-weight: 700; }
+  .main { padding: 32px; overflow-y: auto; }
+  .section-title { font-family: var(--font-head); font-size: 28px; font-weight: 800; margin-bottom: 4px; letter-spacing: -0.5px; }
+  .section-sub { color: var(--muted); font-size: 12px; margin-bottom: 28px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 20px; }
+  .card-title { font-family: var(--font-head); font-size: 14px; font-weight: 700; margin-bottom: 16px; color: var(--text); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .badge { font-family: var(--font-mono); font-size: 9px; padding: 2px 8px; border-radius: 4px; background: rgba(0,255,157,0.1); color: var(--accent); border: 1px solid rgba(0,255,157,0.2); font-weight: 400; }
+  .form-group { margin-bottom: 16px; }
+  .form-label { display: block; font-size: 10px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 8px; }
+  input[type="text"], textarea, select {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-family: var(--font-mono);
+    font-size: 13px; padding: 12px 14px; outline: none; transition: border-color 0.2s; resize: vertical;
+  }
+  input[type="text"]:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,255,157,0.08); }
+  select option { background: var(--surface2); }
+  textarea { min-height: 100px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 24px; border-radius: 8px; border: none; cursor: pointer;
+    font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+    transition: all 0.15s; letter-spacing: 0.5px;
+  }
+  .btn-primary { background: var(--accent); color: #0a0a0f; }
+  .btn-primary:hover { background: #00e68a; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,255,157,0.25); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-danger { background: rgba(255,107,107,0.1); color: var(--accent3); border: 1px solid rgba(255,107,107,0.2); }
+  .btn-danger:hover { background: rgba(255,107,107,0.2); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+  .result-item {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 16px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 8px;
+    margin-bottom: 8px; animation: slideIn 0.2s ease;
+  }
+  @keyframes slideIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
+  .result-rank { font-size: 10px; color: var(--accent); font-weight: 700; min-width: 24px; text-align: center; }
+  .result-label { flex: 1; font-size: 13px; }
+  .result-dist { font-size: 11px; color: var(--muted); font-family: var(--font-mono); background: var(--surface); padding: 3px 10px; border-radius: 4px; border: 1px solid var(--border); }
+  .dist-bar-wrap { width: 80px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .dist-bar { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(0,255,157,0.2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .toast-wrap { position: fixed; bottom: 24px; right: 24px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+  .toast { padding: 12px 18px; border-radius: 8px; font-size: 12px; border: 1px solid; animation: toastIn 0.2s ease; max-width: 320px; }
+  @keyframes toastIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+  .toast-success { background: rgba(0,255,157,0.1); border-color: rgba(0,255,157,0.3); color: var(--accent); }
+  .toast-error   { background: rgba(255,107,107,0.1); border-color: rgba(255,107,107,0.3); color: var(--accent3); }
+  .toast-info    { background: rgba(123,97,255,0.1); border-color: rgba(123,97,255,0.3); color: var(--accent2); }
+  svg.scatter { width: 100%; border-radius: 8px; background: var(--surface2); border: 1px solid var(--border); }
+  .rag-answer { background: var(--surface2); border: 1px solid rgba(0,255,157,0.2); border-radius: 8px; padding: 20px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; margin-bottom: 16px; }
+  .source-chunk { background: var(--surface2); border: 1px solid var(--border); border-left: 3px solid var(--accent2); border-radius: 0 8px 8px 0; padding: 12px 16px; margin-bottom: 8px; font-size: 11px; color: var(--muted); line-height: 1.6; }
+  .source-chunk strong { color: var(--accent2); display: block; margin-bottom: 4px; font-size: 10px; }
+  .empty { text-align: center; padding: 40px; color: var(--muted); font-size: 12px; }
+  .empty-icon { font-size: 32px; margin-bottom: 12px; }
+  .algo-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 16px; }
+  .algo-card { padding: 14px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; transition: all 0.15s; background: var(--surface2); text-align: center; }
+  .algo-card.selected { border-color: var(--accent); background: rgba(0,255,157,0.05); }
+  .algo-card:hover:not(.selected) { border-color: var(--muted); }
+  .algo-name { font-family: var(--font-head); font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+  .algo-desc { font-size: 10px; color: var(--muted); }
+  .algo-card.selected .algo-name { color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+const API = "http://localhost:8000";
+
+function useToast() {
+  const [toasts, setToasts] = useState([]);
+  const add = (msg, type="success") => {
+    const id = Date.now();
+    setToasts(t => [...t, {id, msg, type}]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
+  };
+  return { toasts, toast: add };
+}
+
+function ToastContainer({ toasts }) {
+  return (
+    <div className="toast-wrap">
+      {toasts.map(t => <div key={t.id} className={`toast toast-${t.type}`}>{t.msg}</div>)}
+    </div>
+  );
+}
+
+async function apiFetch(path, opts={}) {
+  const res = await fetch(API + path, { headers: {"Content-Type":"application/json"}, ...opts });
+  if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e.detail || `HTTP ${res.status}`); }
+  return res.json();
+}
+
+function ScatterPlot({ points }) {
+  if (!points.length) return (
+    <div className="empty"><div className="empty-icon">📊</div>Add at least 2 vectors to see the visualization</div>
+  );
+  const W=500, H=300, PAD=40;
+  const xs=points.map(p=>p.x), ys=points.map(p=>p.y);
+  const xMin=Math.min(...xs), xMax=Math.max(...xs), yMin=Math.min(...ys), yMax=Math.max(...ys);
+  const xR=xMax-xMin||1, yR=yMax-yMin||1;
+  const tx=x=>PAD+((x-xMin)/xR)*(W-PAD*2);
+  const ty=y=>H-PAD-((y-yMin)/yR)*(H-PAD*2);
+  const colors=["#00ff9d","#7b61ff","#ff6b6b","#ffd93d","#6bcbff","#ff9f43","#a8e6cf","#fd79a8"];
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="scatter">
+      {[0.25,0.5,0.75].map(t=>(
+        <React.Fragment key={t}>
+          <line x1={PAD} y1={PAD+t*(H-PAD*2)} x2={W-PAD} y2={PAD+t*(H-PAD*2)} stroke="#2a2a3a" strokeWidth="1"/>
+          <line x1={PAD+t*(W-PAD*2)} y1={PAD} x2={PAD+t*(W-PAD*2)} y2={H-PAD} stroke="#2a2a3a" strokeWidth="1"/>
+        </React.Fragment>
+      ))}
+      {points.map((p,i)=>(
+        <g key={i}>
+          <circle cx={tx(p.x)} cy={ty(p.y)} r="5" fill={colors[i%colors.length]} fillOpacity="0.85">
+            <title>{p.label}</title>
+          </circle>
+          <text x={tx(p.x)+8} y={ty(p.y)+4} fontSize="9" fill="#888" fontFamily="Space Mono">
+            {p.label.length>20?p.label.slice(0,20)+'…':p.label}
+          </text>
+        </g>
+      ))}
+      <text x={W/2} y={H-4} fontSize="9" fill="#444" textAnchor="middle" fontFamily="Space Mono">PC 1</text>
+      <text x={12} y={H/2} fontSize="9" fill="#444" textAnchor="middle" fontFamily="Space Mono" transform={`rotate(-90,12,${H/2})`}>PC 2</text>
+    </svg>
+  );
+}
+
+function VectorPage({ stats, onStatsChange, toast }) {
+  const [text, setText]     = useState("");
+  const [label, setLabel]   = useState("");
+  const [query, setQuery]   = useState("");
+  const [algo, setAlgo]     = useState("hnsw");
+  const [metric, setMetric] = useState("cosine");
+  const [k, setK]           = useState(3);
+  const [results, setResults] = useState(null);
+  const [points, setPoints] = useState([]);
+  const [loading, setLoading] = useState({add:false,search:false,clear:false});
+  const setLoad = (key,val) => setLoading(l=>({...l,[key]:val}));
+
+  const fetchViz = async () => {
+    try { const d = await apiFetch("/vectors/visualize"); setPoints(d.points); } catch{}
+  };
+  useEffect(()=>{ fetchViz(); },[]);
+
+  const handleAdd = async () => {
+    if (!text.trim()||!label.trim()) return toast("Fill in both fields","error");
+    setLoad("add",true);
+    try {
+      await apiFetch("/vectors/add",{method:"POST",body:JSON.stringify({text:text.trim(),label:label.trim()})});
+      toast(`"${label}" added!`); setText(""); setLabel(""); onStatsChange(); fetchViz();
+    } catch(e){ toast(e.message,"error"); }
+    setLoad("add",false);
+  };
+
+  const handleSearch = async () => {
+    if (!query.trim()) return toast("Enter a search query","error");
+    setLoad("search",true);
+    try {
+      const d = await apiFetch("/vectors/search",{method:"POST",body:JSON.stringify({query:query.trim(),k,algorithm:algo,metric})});
+      setResults(d);
+    } catch(e){ toast(e.message,"error"); }
+    setLoad("search",false);
+  };
+
+  const handleClear = async () => {
+    if (!confirm("Clear all vectors?")) return;
+    setLoad("clear",true);
+    try { await apiFetch("/vectors/clear",{method:"DELETE"}); setResults(null); setPoints([]); onStatsChange(); toast("Cleared!","info"); }
+    catch(e){ toast(e.message,"error"); }
+    setLoad("clear",false);
+  };
+
+  const algos = [
+    {id:"brute_force",name:"Brute Force",desc:"Exact · O(N)"},
+    {id:"kdtree",name:"KD-Tree",desc:"Fast · O(log N)"},
+    {id:"hnsw",name:"HNSW",desc:"Fastest · O(log N)"},
+  ];
+
+  return (
+    <div>
+      <div className="section-title">Vector Database</div>
+      <div className="section-sub">Store text as vectors and search by semantic similarity</div>
+
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20}}>
+        <div className="card">
+          <div className="card-title">➕ Add Vector</div>
+          <div className="form-group">
+            <label className="form-label">Text to Embed</label>
+            <input type="text" placeholder="e.g. dogs are great pets" value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>e.key==="Enter"&&handleAdd()}/>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Label</label>
+            <input type="text" placeholder="e.g. dogs" value={label} onChange={e=>setLabel(e.target.value)} onKeyDown={e=>e.key==="Enter"&&handleAdd()}/>
+          </div>
+          <button className="btn btn-primary" onClick={handleAdd} disabled={loading.add}>
+            {loading.add?<span className="spinner"/>:"⚡"} Add Vector
+          </button>
+        </div>
+
+        <div className="card">
+          <div className="card-title">🔍 Semantic Search</div>
+          <div className="form-group">
+            <label className="form-label">Search Query</label>
+            <input type="text" placeholder="e.g. I love coding in python" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>e.key==="Enter"&&handleSearch()}/>
+          </div>
+          <div className="form-row" style={{marginBottom:16}}>
+            <div>
+              <label className="form-label">Metric</label>
+              <select value={metric} onChange={e=>setMetric(e.target.value)}>
+                <option value="cosine">Cosine</option>
+                <option value="euclidean">Euclidean</option>
+                <option value="manhattan">Manhattan</option>
+              </select>
+            </div>
+            <div>
+              <label className="form-label">Top K</label>
+              <select value={k} onChange={e=>setK(Number(e.target.value))}>
+                {[1,2,3,5,10].map(n=><option key={n} value={n}>{n} results</option>)}
+              </select>
+            </div>
+          </div>
+          <div className="algo-grid">
+            {algos.map(a=>(
+              <div key={a.id} className={`algo-card ${algo===a.id?"selected":""}`} onClick={()=>setAlgo(a.id)}>
+                <div className="algo-name">{a.name}</div>
+                <div className="algo-desc">{a.desc}</div>
+              </div>
+            ))}
+          </div>
+          <button className="btn btn-primary" onClick={handleSearch} disabled={loading.search}>
+            {loading.search?<span className="spinner"/>:"🔍"} Search
+          </button>
+        </div>
+      </div>
+
+      {results && (
+        <div className="card">
+          <div className="card-title">
+            Results
+            <span className="badge">{results.algorithm}</span>
+            <span className="badge">{results.metric}</span>
+            <span className="badge">{results.time_ms}ms</span>
+          </div>
+          {results.results.length===0
+            ? <div className="empty"><div className="empty-icon">🔎</div>No results found</div>
+            : results.results.map((r,i)=>{
+                const maxD=Math.max(...results.results.map(x=>x.distance))||1;
+                const pct=Math.max(0,(1-r.distance/maxD)*100);
+                return (
+                  <div key={i} className="result-item">
+                    <div className="result-rank">#{i+1}</div>
+                    <div className="result-label">{r.metadata.label}</div>
+                    <div className="dist-bar-wrap"><div className="dist-bar" style={{width:`${pct}%`}}/></div>
+                    <div className="result-dist">{r.distance.toFixed(4)}</div>
+                  </div>
+                );
+              })
+          }
+        </div>
+      )}
+
+      <div className="card">
+        <div className="card-title">📊 2D Visualization <span className="badge">PCA</span></div>
+        <ScatterPlot points={points}/>
+        <div style={{fontSize:10,color:"var(--muted)",marginTop:10}}>
+          768 dimensions → 2D via PCA. Similar vectors cluster together.
+        </div>
+      </div>
+
+      <div style={{textAlign:"right"}}>
+        <button className="btn btn-danger" onClick={handleClear} disabled={loading.clear}>
+          {loading.clear?<span className="spinner"/>:"🗑"} Clear All Vectors
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function RAGPage({ stats, onStatsChange, toast }) {
+  const [docText, setDocText]   = useState("");
+  const [docSrc, setDocSrc]     = useState("");
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer]     = useState(null);
+  const [loading, setLoading]   = useState({add:false,ask:false});
+  const setLoad = (k,v) => setLoading(l=>({...l,[k]:v}));
+
+  const handleAddDoc = async () => {
+    if (!docText.trim()) return toast("Paste document text first","error");
+    setLoad("add",true);
+    try {
+      const d = await apiFetch("/documents/add",{method:"POST",body:JSON.stringify({text:docText.trim(),source:docSrc||"document"})});
+      toast(`✓ ${d.chunks} chunks created from "${d.source}"`); setDocText(""); setDocSrc(""); onStatsChange();
+    } catch(e){ toast(e.message,"error"); }
+    setLoad("add",false);
+  };
+
+  const handleAsk = async () => {
+    if (!question.trim()) return toast("Enter a question","error");
+    setLoad("ask",true); setAnswer(null);
+    try {
+      const d = await apiFetch("/documents/query",{method:"POST",body:JSON.stringify({question:question.trim(),k:3})});
+      setAnswer(d);
+    } catch(e){ toast(e.message,"error"); }
+    setLoad("ask",false);
+  };
+
+  return (
+    <div>
+      <div className="section-title">RAG Pipeline</div>
+      <div className="section-sub">Upload documents · Ask questions · Get answers from YOUR content</div>
+
+      <div className="card">
+        <div className="card-title">🧠 Pipeline</div>
+        <div style={{display:"flex",gap:0,overflowX:"auto"}}>
+          {[
+            {icon:"📄",label:"Document",desc:"Paste text"},
+            {icon:"✂️",label:"Chunk",desc:"~200 words"},
+            {icon:"🔢",label:"Embed",desc:"768D vector"},
+            {icon:"🗄️",label:"Store",desc:"HNSW index"},
+            {icon:"❓",label:"Question",desc:"Embed it"},
+            {icon:"🔍",label:"Retrieve",desc:"Top-k chunks"},
+            {icon:"🤖",label:"Generate",desc:"LLM answers"},
+          ].map((s,i,arr)=>(
+            <div key={i} style={{flex:1,textAlign:"center",padding:"0 6px",minWidth:70}}>
+              <div style={{fontSize:18,marginBottom:6}}>{s.icon}</div>
+              <div style={{fontSize:10,fontFamily:"var(--font-head)",fontWeight:700,marginBottom:2}}>{s.label}</div>
+              <div style={{fontSize:9,color:"var(--muted)"}}>{s.desc}</div>
+              {i<arr.length-1&&<div style={{position:"absolute",marginTop:-30,marginLeft:"100%",color:"var(--border)"}}>→</div>}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20}}>
+        <div className="card">
+          <div className="card-title">📄 Add Document</div>
+          <div className="form-group">
+            <label className="form-label">Source Name</label>
+            <input type="text" placeholder="e.g. notes.txt" value={docSrc} onChange={e=>setDocSrc(e.target.value)}/>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Document Text</label>
+            <textarea placeholder="Paste your document content here..." value={docText} onChange={e=>setDocText(e.target.value)} style={{minHeight:160}}/>
+          </div>
+          <button className="btn btn-primary" onClick={handleAddDoc} disabled={loading.add}>
+            {loading.add?<><span className="spinner"/> Processing...</>:"📥 Add Document"}
+          </button>
+          <div style={{fontSize:10,color:"var(--muted)",marginTop:10}}>
+            {stats.chunksStored} chunks stored · ~200 word overlapping chunks
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-title">❓ Ask a Question</div>
+          <div className="form-group">
+            <label className="form-label">Your Question</label>
+            <textarea placeholder="What is the main topic of the document?" value={question} onChange={e=>setQuestion(e.target.value)} style={{minHeight:120}}/>
+          </div>
+          <button className="btn btn-primary" onClick={handleAsk} disabled={loading.ask||!stats.chunksStored}>
+            {loading.ask?<><span className="spinner"/> Thinking...</>:"🤖 Ask llama3.2"}
+          </button>
+          {!stats.chunksStored&&(
+            <div style={{fontSize:10,color:"var(--muted)",marginTop:10}}>↑ Add a document first</div>
+          )}
+        </div>
+      </div>
+
+      {answer && (
+        <div className="card">
+          <div className="card-title">🤖 Answer <span className="badge">llama3.2</span></div>
+          <div className="rag-answer">{answer.answer}</div>
+          <div className="card-title" style={{fontSize:12,marginTop:8}}>📎 Source Chunks</div>
+          {answer.sources.map((s,i)=>(
+            <div key={i} className="source-chunk">
+              <strong>[{s.source}] · dist: {s.distance.toFixed(4)}</strong>
+              {s.chunk.length>300?s.chunk.slice(0,300)+'…':s.chunk}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AboutPage() {
+  const items = [
+    {title:"Brute Force",color:"#ff6b6b",desc:"Computes distance from query to every stored vector. Always 100% accurate but O(N). Best for small datasets or when exact accuracy is required."},
+    {title:"KD-Tree",color:"#ffd93d",desc:"Binary space-partitioning tree. Splits dimensions one at a time and prunes branches during search — O(log N). Effectiveness drops in very high dimensions like 768D."},
+    {title:"HNSW",color:"#00ff9d",desc:"Hierarchical Navigable Small World graph. Multi-layer highway of connections. O(log N) with near-perfect recall. Powers Pinecone, Chroma, Weaviate in production."},
+    {title:"Embeddings",color:"#7b61ff",desc:"Text converted to 768-dimensional vectors by nomic-embed-text. Semantically similar text produces numerically similar vectors. Cosine distance measures meaning similarity."},
+    {title:"RAG Pipeline",color:"#6bcbff",desc:"Retrieval-Augmented Generation. Retrieve relevant document chunks and inject them as context into the LLM prompt. Grounds answers in your documents, not training data."},
+    {title:"PCA",color:"#fd79a8",desc:"Principal Component Analysis reduces 768 dimensions to 2D for visualization. Finds the two directions of maximum variance so you can see semantic clusters visually."},
+  ];
+  return (
+    <div>
+      <div className="section-title">How It Works</div>
+      <div className="section-sub">The concepts powering every component</div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+        {items.map((it,i)=>(
+          <div key={i} className="card" style={{borderLeft:`3px solid ${it.color}`}}>
+            <div className="card-title" style={{color:it.color}}>{it.title}</div>
+            <div style={{fontSize:12,color:"var(--muted)",lineHeight:1.7}}>{it.desc}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [page, setPage]   = useState("vectors");
+  const [online, setOnline] = useState(false);
+  const [stats, setStats] = useState({vectorsStored:0,chunksStored:0});
+  const { toasts, toast } = useToast();
+
+  const fetchStats = useCallback(async () => {
+    try {
+      const d = await apiFetch("/health");
+      setOnline(d.ollama);
+      setStats({vectorsStored:d.vectors_stored, chunksStored:d.chunks_stored});
+    } catch { setOnline(false); }
+  }, []);
+
+  useEffect(()=>{ fetchStats(); const id=setInterval(fetchStats,5000); return ()=>clearInterval(id); },[]);
+
+  const nav = [
+    {id:"vectors",icon:"🗄️",label:"Vector DB"},
+    {id:"rag",icon:"🤖",label:"RAG Pipeline"},
+    {id:"about",icon:"📖",label:"How It Works"},
+  ];
+
+  return (
+    <>
+      <div className="header">
+        <div className="logo">Vector<span>DB</span></div>
+        <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
+          <div className="status-pill">
+            <div className={`status-dot ${online?"online":""}`}/>
+            {online?"Ollama online":"Ollama offline"}
+          </div>
+          <div className="status-pill">🗄️ <span style={{color:"var(--accent)"}}>{stats.vectorsStored}</span> vectors</div>
+          <div className="status-pill">📄 <span style={{color:"var(--accent2)"}}>{stats.chunksStored}</span> chunks</div>
+        </div>
+      </div>
+      <div className="layout">
+        <div className="sidebar">
+          <div className="nav-label">Navigation</div>
+          {nav.map(n=>(
+            <button key={n.id} className={`nav-item ${page===n.id?"active":""}`} onClick={()=>setPage(n.id)}>
+              <span className="nav-icon">{n.icon}</span>{n.label}
+            </button>
+          ))}
+          <div className="nav-divider"/>
+          <div className="nav-label">Stats</div>
+          <div className="stats-box">
+            <div className="stat-row">Vectors <span className="stat-val">{stats.vectorsStored}</span></div>
+            <div className="stat-row">Chunks <span className="stat-val">{stats.chunksStored}</span></div>
+            <div className="stat-row">Dimensions <span className="stat-val">768</span></div>
+            <div className="stat-row">Embed <span className="stat-val" style={{fontSize:9}}>nomic</span></div>
+            <div className="stat-row">LLM <span className="stat-val" style={{fontSize:9}}>llama3.2</span></div>
+          </div>
+          <div className="nav-divider"/>
+          <div style={{padding:"0 16px",fontSize:10,color:"var(--muted)",lineHeight:1.7}}>
+            Built with FastAPI + React.<br/>Running 100% locally.
+          </div>
+        </div>
+        <div className="main">
+          {page==="vectors"&&<VectorPage stats={stats} onStatsChange={fetchStats} toast={toast}/>}
+          {page==="rag"&&<RAGPage stats={stats} onStatsChange={fetchStats} toast={toast}/>}
+          {page==="about"&&<AboutPage/>}
+        </div>
+      </div>
+      <ToastContainer toasts={toasts}/>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
